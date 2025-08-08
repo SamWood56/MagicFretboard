@@ -1,0 +1,283 @@
+import MajorScaleChart from "./MajorScaleChart";
+import CircleOfFifths from "./CircleOfFifths";
+import { useState, useMemo } from "react";
+import styles from "./Fretboard.module.css";
+
+const chromaticScale = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const stringTunings = ["E", "A", "D", "G", "B", "E"];
+const frets = Array.from({ length: 24 }, (_, i) => i); // 0 to 23
+
+const getNoteIndex = (note: string) => chromaticScale.indexOf(note);
+const getNoteAtFret = (openNote: string, fret: number) => {
+    const startIndex = getNoteIndex(openNote);
+    const noteIndex = (startIndex + fret) % chromaticScale.length;
+    return chromaticScale[noteIndex];
+};
+
+export default function Fretboard() {
+    const numStrings = stringTunings.length;
+    const numFrets = frets.length;
+    const fretboardWidth = 900; // px (horizontal: nut to bridge)
+    const fretboardHeight = 180; // px (vertical: low E to high E)
+
+
+    // State for root note, chord type, display mode, and shell note toggle
+    const [rootNote, setRootNote] = useState("C");
+    const [chordType, setChordType] = useState("Major");
+    const [displayMode, setDisplayMode] = useState<"note" | "roman">("note");
+    const [showShellOnly, setShowShellOnly] = useState(false);
+
+    // Chord formulas (intervals in semitones from root)
+    const chordFormulas: { [key: string]: number[] } = {
+        "Major": [0, 4, 7],
+        "Minor": [0, 3, 7],
+        "Diminished": [0, 3, 6],
+        "Augmented": [0, 4, 8],
+        "Major 7th": [0, 4, 7, 11],
+        "Minor 7th": [0, 3, 7, 10],
+        "Dominant 7th": [0, 4, 7, 10],
+        "Minor 7b5": [0, 3, 6, 10],
+        // Extended chords
+        "Major 9th": [0, 4, 7, 11, 14], // 1, 3, 5, 7, 9
+        "Minor 9th": [0, 3, 7, 10, 14],
+        "Dominant 9th": [0, 4, 7, 10, 14],
+        "Major 11th": [0, 4, 7, 11, 14, 17],
+        "Minor 11th": [0, 3, 7, 10, 14, 17],
+        "Dominant 11th": [0, 4, 7, 10, 14, 17],
+        "Major 13th": [0, 4, 7, 11, 14, 17, 21],
+        "Minor 13th": [0, 3, 7, 10, 14, 17, 21],
+        "Dominant 13th": [0, 4, 7, 10, 14, 17, 21],
+        // Altered/other extensions
+        "Minor Major 7th": [0, 3, 7, 11],
+        "Minor Major 9th": [0, 3, 7, 11, 14],
+        "Minor Major 11th": [0, 3, 7, 11, 14, 17],
+        "Minor Major 13th": [0, 3, 7, 11, 14, 17, 21],
+        "Augmented 7th": [0, 4, 8, 10],
+        "Augmented Major 7th": [0, 4, 8, 11],
+        "Augmented 9th": [0, 4, 8, 10, 14],
+        "Diminished 7th": [0, 3, 6, 9],
+        "Half-diminished 7th": [0, 3, 6, 10],
+        // Add more as needed
+    };
+
+    // Roman numerals for chord positions (I, bIII, V, etc.)
+    const romanNumerals: { [key: number]: string } = {
+        0: "I",
+        1: "bII",
+        2: "II",
+        3: "bIII",
+        4: "III",
+        5: "IV",
+        6: "bV",
+        7: "V",
+        8: "bVI",
+        9: "VI",
+        10: "bVII",
+        11: "VII"
+    };
+
+
+    // Memoized derived data for performance
+    const rootIndex = useMemo(() => chromaticScale.indexOf(rootNote), [rootNote]);
+    const chordIntervals = useMemo(() => chordFormulas[chordType] || chordFormulas["Major"], [chordType, chordFormulas]);
+    const chordNotes = useMemo(
+        () => chordIntervals.map(i => chromaticScale[(rootIndex + i) % chromaticScale.length]),
+        [chordIntervals, rootIndex]
+    );
+    // Reverse stringTunings for rendering so top is high E, bottom is low E
+    const renderedStrings = useMemo(() => [...stringTunings].reverse(), [stringTunings]);
+    // Calculate string spacing so all strings are within the visible area, with no extra space after the last string
+    const stringSpacing = useMemo(() => fretboardHeight / (numStrings - 1), [fretboardHeight, numStrings]);
+
+    return (
+        <div>
+            <div
+                className={styles.fretboard}
+                style={{
+                    width: fretboardWidth,
+                    height: fretboardHeight,
+                    background: "#f5f5f5"
+                }}
+                role="region"
+                aria-label="Guitar fretboard diagram"
+            >
+                {/* Frets (vertical lines) */}
+                {frets.map((_, i) => {
+                    const left = (i / (numFrets - 1)) * (fretboardWidth - 1);
+                    return (
+                        <div
+                            key={"fret-" + i}
+                            className={styles.fret}
+                            style={{
+                                left,
+                                width: i === 0 ? 4 : 2,
+                                background: i === 0 ? "#222" : "#aaa"
+                            }}
+                        />
+                    );
+                })}
+
+                {/* Strings (horizontal lines) */}
+                {renderedStrings.map((_, i) => {
+                    const top = i * stringSpacing + stringSpacing / 2 - 1;
+                    return (
+                        <div
+                            key={"string-" + i}
+                            className={styles.string}
+                            style={{ top }}
+                        />
+                    );
+                })}
+
+                {/* String labels (left side) */}
+                {renderedStrings.map((note, i) => {
+                    const top = i * stringSpacing + stringSpacing / 2 - 11;
+                    return (
+                        <div
+                            key={note + "-label"}
+                            className={styles.stringLabel}
+                            style={{ top }}
+                            aria-label={`String ${numStrings - i}: ${note}`}
+                        >
+                            {note}
+                        </div>
+                    );
+                })}
+
+                {/* Fret numbers (top) */}
+                {frets.map((_, i) => {
+                    const left = (i / (numFrets - 1)) * (fretboardWidth - 1) - 10;
+                    return (
+                        <div
+                            key={"fret-num-" + i}
+                            className={styles.fretNumber}
+                            style={{ left }}
+                            aria-label={i === 0 ? "Nut" : `Fret ${i}`}
+                        >
+                            {i === 0 ? "Nut" : i}
+                        </div>
+                    );
+                })}
+
+                {/* Chord notes dots overlay (with shell note filter) */}
+                {renderedStrings.map((openNote, stringIdx) => {
+                    return frets.map((fret, fretIdx) => {
+                        const note = getNoteAtFret(openNote, fret);
+                        const noteIdxInChord = chordNotes.indexOf(note);
+                        if (noteIdxInChord === -1) return null;
+                        // Shell notes: root, 3rd, 7th (intervals 0, 3/4, 10/11 depending on chord)
+                        let isShell = false;
+                        if (!showShellOnly) {
+                            isShell = true;
+                        } else {
+                            // Find the interval from root in semitones
+                            const interval = (chromaticScale.indexOf(note) - rootIndex + 12) % 12;
+                            // Find which chord interval this note is (e.g., 0, 4, 7, etc.)
+                            // Root
+                            if (interval === 0) isShell = true;
+                            // 3rd (major or minor)
+                            if (chordIntervals.includes(3) && interval === 3) isShell = true;
+                            if (chordIntervals.includes(4) && interval === 4) isShell = true;
+                            // 7th (minor or major)
+                            if (chordIntervals.includes(10) && interval === 10) isShell = true;
+                            if (chordIntervals.includes(11) && interval === 11) isShell = true;
+                        }
+                        if (!isShell) return null;
+                        // Dot size: a little less than the space between each string
+                        const dotDiameter = stringSpacing * 0.7;
+                        // Center dot exactly on the string line (which is at top = i * stringSpacing + stringSpacing / 2 - 1)
+                        const stringLineTop = stringIdx * stringSpacing + stringSpacing / 2 - 1;
+                        const top = stringLineTop - dotDiameter / 2;
+                        // Place dot to the left of the fret line (except for nut)
+                        let left;
+                        if (fretIdx === 0) {
+                            left = 2 - dotDiameter / 2; // just right of nut, minus half dot width
+                        } else {
+                            // Find the previous fret's position and place dot halfway between previous and current fret
+                            const prevFretLeft = ((fretIdx - 1) / (numFrets - 1)) * (fretboardWidth - 1);
+                            const currFretLeft = (fretIdx / (numFrets - 1)) * (fretboardWidth - 1);
+                            left = prevFretLeft + (currFretLeft - prevFretLeft) * 0.5 - dotDiameter / 2;
+                        }
+                        // Color root note differently
+                        const isRoot = note === rootNote;
+                        const bgColor = isRoot ? "#e53935" : "#1976d2";
+                        // Determine label: note or Roman numeral
+                        let label = note;
+                        if (displayMode === "roman") {
+                            // Find the interval from root in semitones
+                            const interval = (chromaticScale.indexOf(note) - rootIndex + 12) % 12;
+                            // Find which chord interval this note is (e.g., 0, 4, 7, etc.)
+                            const chordIntervalIdx = chordIntervals.findIndex(i => (i % 12) === interval);
+                            label = chordIntervalIdx !== -1 ? romanNumerals[chordIntervals[chordIntervalIdx] % 12] : "?";
+                        }
+                        return (
+                            <div
+                                key={`dot-${stringIdx}-${fretIdx}`}
+                                className={styles.fretDot}
+                                style={{
+                                    top,
+                                    left,
+                                    width: dotDiameter,
+                                    height: dotDiameter,
+                                    background: bgColor,
+                                    fontSize: dotDiameter * 0.6
+                                }}
+                                title={`${note} (${openNote} string, fret ${fretIdx === 0 ? 'Nut' : fretIdx})`}
+                                tabIndex={0}
+                                aria-label={`Fret ${fretIdx === 0 ? 'Nut' : fretIdx}, String ${numStrings - stringIdx}: ${note}${isRoot ? ' (Root)' : ''}`}
+                            >
+                                {label}
+                            </div>
+                        );
+                    });
+                })}
+            </div>
+            {/* Root note, chord type, and display mode selector below the fretboard */}
+            <div style={{ margin: "16px 0", textAlign: "center" }}>
+                <label htmlFor="root-note-select" style={{ fontWeight: "bold", marginRight: 8 }}>Root Note: </label>
+                <select
+                    id="root-note-select"
+                    value={rootNote}
+                    onChange={e => setRootNote(e.target.value)}
+                    style={{ fontSize: 16, padding: "2px 8px", marginRight: 16 }}
+                >
+                    {chromaticScale.map(note => (
+                        <option key={note} value={note}>{note}</option>
+                    ))}
+                </select>
+                <label htmlFor="chord-type-select" style={{ fontWeight: "bold", marginRight: 8 }}>Chord Type: </label>
+                <select
+                    id="chord-type-select"
+                    value={chordType}
+                    onChange={e => setChordType(e.target.value)}
+                    style={{ fontSize: 16, padding: "2px 8px", marginRight: 16 }}
+                >
+                    {Object.keys(chordFormulas).map(type => (
+                        <option key={type} value={type}>{type}</option>
+                    ))}
+                </select>
+                <label htmlFor="display-mode-select" style={{ fontWeight: "bold", marginRight: 8 }}>Show: </label>
+                <select
+                    id="display-mode-select"
+                    value={displayMode}
+                    onChange={e => setDisplayMode(e.target.value as "note" | "roman")}
+                    style={{ fontSize: 16, padding: "2px 8px", marginRight: 16 }}
+                >
+                    <option value="note">Notes</option>
+                    <option value="roman">Roman Numerals</option>
+                </select>
+                <label htmlFor="shell-toggle" style={{ fontWeight: "bold", marginLeft: 16, marginRight: 8 }}>
+                    <input
+                        id="shell-toggle"
+                        type="checkbox"
+                        checked={showShellOnly}
+                        onChange={e => setShowShellOnly(e.target.checked)}
+                        style={{ marginRight: 6 }}
+                    />
+                    Show Only Shell Notes
+                </label>
+            </div>
+        </div>
+    );
+}
+
