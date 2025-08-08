@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Persistent Greeting</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin-top: 100px;
+            background-color: #f0f4f8;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        input {
+            padding: 10px;
+            font-size: 16px;
+            width: 200px;
+            margin-bottom: 10px;
+        }
+
+        button {
+            padding: 10px 15px;
+            font-size: 16px;
+            margin: 5px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: #007acc;
+            color: white;
+        }
+
+        button:hover {
+            background-color: #005fa3;
+        }
+    </style>
+</head>
+
+<body>
+    <h1 id="greeting">Hello!</h1>
+    <input type="text" id="nameInput" placeholder="Enter your name" />
+    <button onclick="changeGreeting()">Set Name</button>
+    <button onclick="clearName()">Clear Name</button>
+
+    <script>
+        console.log("Page loaded!");
+
+        // Load saved name from localStorage
+        const savedName = localStorage.getItem("userName");
+        if (savedName) {
+            document.getElementById("greeting").textContent = `Hello, ${savedName}!`;
+            console.log(`Loaded saved name: ${savedName}`);
+        }
+
+        function changeGreeting() {
+            const name = document.getElementById("nameInput").value.trim();
+            const greeting = name ? `Hello, ${name}!` : "Hello!";
+            document.getElementById("greeting").textContent = greeting;
+
+            if (name) {
+                localStorage.setItem("userName", name);
+                console.log(`Saved name to localStorage: ${name}`);
+            }
+        }
+
+        function clearName() {
+            localStorage.removeItem("userName");
+            document.getElementById("greeting").textContent = "Hello!";
+            document.getElementById("nameInput").value = "";
+            console.log("Name cleared from localStorage");
+        }
+    </script>
+</body>
+
+</html>
